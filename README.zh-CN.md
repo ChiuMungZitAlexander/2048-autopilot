@@ -52,7 +52,7 @@
 | Expectimax（深搜） | 同上，最多推 6 轮 | 5 局 5 局 | 约 54 毫秒 |
 
 Minimax 和两种 Expectimax 用同一个打分函数给推到的棋盘打分（空格、可合并、单调、数字大小；权重来自 [nneonneo/2048-ai](https://github.com/nneonneo/2048-ai)）。蒙特卡洛不用打分函数，比的是随机对局的游戏得分。
-数据来自电脑上的模拟对局（`npm run sim -- --algo <名字>`，种子从 1 开始，打到 2048 就停），在一台笔记本上用 Node 计时。
+数据来自电脑上的模拟对局（`bun run sim --algo <名字>`，种子从 1 开始，打到 2048 就停），在一台笔记本上用 Node 计时。
 标准 Expectimax 另外有 6 局一直玩到结束：4 局最大方块是 **16384**，2 局是 **8192**。
 样本不多，实际结果会有波动。
 
@@ -90,12 +90,12 @@ AI 用 64 位压缩棋盘和预先算好的行移动表，在单独的 Web Worke
 ## 开发
 
 ```bash
-npm install
-npm test          # 单元测试（vitest）
-npm run sim -- --games 20 --stop-at 2048                  # 模拟对局（expectimax）；另有 --seed、--max-depth
-npm run sim -- --games 10 --stop-at 2048 --algo minimax   # 面板上的任意算法
-npm run build     # 生成 dist/site/（安装页和油猴脚本）和 dist/bookmarklet.txt
-npm run typecheck
+bun install
+bun run test      # 单元测试（vitest）
+bun run sim --games 20 --stop-at 2048                  # 模拟对局（expectimax）；另有 --seed、--max-depth
+bun run sim --games 10 --stop-at 2048 --algo minimax   # 面板上的任意算法
+bun run build     # 生成 dist/site/（安装页和油猴脚本）和 dist/bookmarklet.txt
+bun run typecheck
 ```
 
 | 路径 | 内容 |
@@ -110,7 +110,7 @@ npm run typecheck
 
 **发布安装页：** 在仓库的 *Settings → Pages* 里把 *Source* 设成 **GitHub Actions**。之后每次推送到 `main`，都会自动跑测试、构建并发布 `dist/site/`（[工作流](.github/workflows/pages.yml)）。仓库地址写在 `package.json` 的 `homepage` 和 `repository.url` 里。
 
-**演示 GIF** 由 [`scripts/record-gif.mjs`](scripts/record-gif.mjs) 录制（`npm run build && node scripts/record-gif.mjs`）：用无界面的 Chrome 打开 play2048.co，运行构建好的书签工具，抓下每一帧，再用 ffmpeg 合成 15 帧/秒的 GIF。
+**演示 GIF** 由 [`scripts/record-gif.mjs`](scripts/record-gif.mjs) 录制（`bun run build && node scripts/record-gif.mjs`）：用无界面的 Chrome 打开 play2048.co，运行构建好的书签工具，抓下每一帧，再用 ffmpeg 合成 15 帧/秒的 GIF。
 
 ## 致谢
 

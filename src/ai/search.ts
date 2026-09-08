@@ -7,7 +7,7 @@ import { scoreRows } from './heuristic';
 
 /** Branches less likely than this are scored by the heuristic directly. */
 const PROB_CUTOFF = 0.0001;
-/** Default cap on search depth (player moves), tuned with `npm run sim`. */
+/** Default cap on search depth (player moves), tuned with `bun run sim`. */
 export const DEFAULT_MAX_DEPTH = 4;
 
 // ---- Transposition table: open addressing over typed arrays. ----

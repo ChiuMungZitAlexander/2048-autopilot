@@ -52,7 +52,7 @@ The userscript can be installed directly: [2048-autopilot.user.js](https://chium
 | Expectimax (deep) | The same, up to 6 rounds ahead | 5 of 5 | ~54 ms |
 
 Minimax and both Expectimax settings score the boards they reach with one board evaluation (empty cells, merges, monotonic rows, tile sizes; weights from [nneonneo/2048-ai](https://github.com/nneonneo/2048-ai)). Monte Carlo uses no evaluation: it compares the game scores of its random games.
-Numbers come from headless games (`npm run sim -- --algo <name>`, seeds from 1, stopped at 2048), timed in Node on a laptop.
+Numbers come from headless games (`bun run sim --algo <name>`, seeds from 1, stopped at 2048), timed in Node on a laptop.
 Played to the end, standard expectimax finished 6 games with a best tile of **16384** (4 games) and **8192** (2 games).
 These are small samples, so expect some variation.
 
@@ -90,12 +90,12 @@ Yes. The sites record the autopilot's games like any other, so your Best score w
 ## Development
 
 ```bash
-npm install
-npm test          # unit tests (vitest)
-npm run sim -- --games 20 --stop-at 2048                  # headless games, expectimax; also --seed, --max-depth
-npm run sim -- --games 10 --stop-at 2048 --algo minimax   # any panel algorithm
-npm run build     # dist/site/ (install page + userscript) and dist/bookmarklet.txt
-npm run typecheck
+bun install
+bun run test      # unit tests (vitest)
+bun run sim --games 20 --stop-at 2048                  # headless games, expectimax; also --seed, --max-depth
+bun run sim --games 10 --stop-at 2048 --algo minimax   # any panel algorithm
+bun run build     # dist/site/ (install page + userscript) and dist/bookmarklet.txt
+bun run typecheck
 ```
 
 | Path | What's there |
@@ -110,7 +110,7 @@ npm run typecheck
 
 **Publishing the install page:** in the repository's *Settings → Pages*, set *Source* to **GitHub Actions**. Every push to `main` then runs the tests, builds, and deploys `dist/site/` ([workflow](.github/workflows/pages.yml)). The repository URL is set in `package.json` (`homepage`, `repository.url`).
 
-**The demo GIF** is recorded by [`scripts/record-gif.mjs`](scripts/record-gif.mjs) (`npm run build && node scripts/record-gif.mjs`): it opens play2048.co in headless Chrome, runs the built bookmarklet, captures every frame and encodes a 15 fps GIF with ffmpeg.
+**The demo GIF** is recorded by [`scripts/record-gif.mjs`](scripts/record-gif.mjs) (`bun run build && node scripts/record-gif.mjs`): it opens play2048.co in headless Chrome, runs the built bookmarklet, captures every frame and encodes a 15 fps GIF with ffmpeg.
 
 ## Credits
 

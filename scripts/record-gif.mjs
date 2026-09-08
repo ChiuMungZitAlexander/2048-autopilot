@@ -4,11 +4,11 @@
  * bookmarklet, capture every frame the page paints (DevTools screencast) and
  * encode a 15 fps GIF with ffmpeg.
  *
- *   npm run build && node scripts/record-gif.mjs
+ *   bun run build && node scripts/record-gif.mjs
  *
  * The first seconds play at Normal speed in real time; then the panel switches
  * to Fast and the GIF fast-forwards to a little past the 2048 tile.
- * Needs Google Chrome (or CHROME_PATH) and ffmpeg on PATH. No npm packages.
+ * Needs Google Chrome (or CHROME_PATH) and ffmpeg on PATH. No package dependencies.
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

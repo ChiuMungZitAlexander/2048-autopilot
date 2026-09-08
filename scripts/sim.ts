@@ -1,8 +1,8 @@
 /**
  * Play headless games and report how far the AI gets.
  *
- *   npm run sim -- --games 20 --stop-at 2048 --seed 1 --max-depth 4
- *   npm run sim -- --games 10 --algo minimax
+ *   bun run sim --games 20 --stop-at 2048 --seed 1 --max-depth 4
+ *   bun run sim --games 10 --algo minimax
  *
  * `--algo` picks one of the panel's algorithms (rule, montecarlo, minimax,
  * expectimax, expectimax-deep); without it, expectimax with `--max-depth`.

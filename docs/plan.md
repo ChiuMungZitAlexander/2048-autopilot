@@ -15,7 +15,7 @@
 - Only `https://play2048.co/*` is supported; anywhere else the bookmarklet shows a message and does nothing else.
 - No network requests from the injected code. No use of powerups (undo/swap/remove), never press "New Game".
 - The AI never runs on the page's main thread when a Blob worker can be created; fallback to main thread only if that fails.
-- Acceptance: `npm run sim -- --games 20 --stop-at 2048` reaches 2048 in ≥ 18/20 games with average ≤ 100 ms per move.
+- Acceptance: `bun run sim --games 20 --stop-at 2048` reaches 2048 in ≥ 18/20 games with average ≤ 100 ms per move.
 - Repository URL lives only in `package.json` (`repository.url`, `homepage`); build reads it. Homepage: `https://chiumungzitalexander.github.io/2048-autopilot/`.
 - License MIT. README credits nneonneo/2048-ai for the heuristic.
 - Commits only with the user's OK (none are listed per task).
@@ -47,14 +47,14 @@
   - `emptyCells(rows: Rows): number[]` (index `y*4+x`), `setCell(rows: Rows, index: number, exp: number): Rows`, `maxTile(rows: Rows): number`
   - Internal tables (exported for `search.ts`): `ROW_LEFT`, `ROW_RIGHT: Uint16Array(65536)`, `ROW_GAIN: Uint32Array(65536)`, `transpose(rows: Rows): Rows`.
 
-- [ ] **Step 1:** `package.json` scripts: `build` → `tsx scripts/build.ts`, `test` → `vitest run`, `sim` → `tsx scripts/sim.ts`. devDeps: typescript, esbuild, vitest, jsdom, tsx. `npm install`.
+- [ ] **Step 1:** `package.json` scripts: `build` → `tsx scripts/build.ts`, `test` → `vitest run`, `sim` → `tsx scripts/sim.ts`. devDeps: typescript, esbuild, vitest, jsdom, tsx. `bun install`.
 - [ ] **Step 2: Write failing tests** in `tests/ai/board.test.ts`:
   - `fromGrid/toGrid round-trip` on `[[2,0,0,4],[0,8,0,0],[0,0,16,0],[32768,0,0,2]]`.
   - `move left merges once per pair`: row `[2,2,2,2]` → `[4,4,0,0]`, gained 8; `[2,2,4,0]` → `[4,4,0,0]`, gained 4; `[4,0,4,8]` → `[8,8,0,0]`, gained 8.
   - `move right/up/down` mirror the same cases on the matching axis.
   - `moved is false` when nothing changes (`[2,4,8,16]` left).
   - `fromGrid rejects 65536 and 3` with `RangeError`.
-- [ ] **Step 3:** Run `npx vitest run tests/ai/board.test.ts` → FAIL (module missing).
+- [ ] **Step 3:** Run `bunx vitest run tests/ai/board.test.ts` → FAIL (module missing).
 - [ ] **Step 4:** Implement `src/ai/board.ts`. Tables built once at module load by sliding each of the 65536 rows left; right = reverse(left(reverse(row))); up/down = transpose → left/right → transpose.
 - [ ] **Step 5:** Run → PASS.
 
@@ -156,7 +156,7 @@
 
 - [ ] **Step 1: Write failing tests** (jsdom): `isSupportedPage` true for `play2048.co`, false for `example.com` and `next.play2048.co`; `boot on an unsupported page shows a message and installs no hook`; `boot twice toggles instead of adding a second panel`.
 - [ ] **Step 2:** Run → FAIL. **Step 3:** Implement. **Step 4:** Run → PASS.
-- [ ] **Step 5:** `npm run build`; check the three outputs exist and the userscript header is first.
+- [ ] **Step 5:** `bun run build`; check the three outputs exist and the userscript header is first.
 - [ ] **Step 6: Live acceptance in the built-in browser:** open play2048.co, inject `dist/bookmarklet.txt`'s code, watch it play past 2048 and through "keep going"; click it again to pause; open `dist/site/index.html` via an artifact or local view to check the install page renders.
 
 ### Task 6: README, GIF, Pages
@@ -165,5 +165,5 @@
 - Create: `README.md`, `README.zh-CN.md`, `assets/demo.gif`, `scripts/record-gif.md` (how the GIF was made)
 
 - [ ] **Step 1:** Record: in the built-in browser, take screenshots of the board region every ~300 ms during a run to `/tmp`-equivalent scratch dir, then `ffmpeg -framerate 10 -i frame-%04d.png -vf "fps=10,scale=480:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" assets/demo.gif`; keep it ≤ 5 MB and ≤ 20 s (speed `fast`, cut to the 1024 → 2048 stretch if needed).
-- [ ] **Step 2:** `README.md` sections: title + one-line pitch, GIF, Install (bookmarklet via install page link; userscript via `.user.js` link), Usage (panel controls, speeds, what happens at 2048 / game over), How it works (board from render-worker messages, expectimax), FAQ (stopped working after a site update; other 2048 sites unsupported), Development (`npm i`, `npm test`, `npm run sim`, `npm run build`), Credits (nneonneo/2048-ai heuristic), Disclaimer (not affiliated with play2048.co / Gabriele Cirulli; for fun), License. `README.zh-CN.md` is the same content in Chinese; each links to the other at the top.
-- [ ] **Step 3:** Verify every link target in both READMEs exists (files) or matches `homepage` (URLs); `npm test` and `npm run build` pass.
+- [ ] **Step 2:** `README.md` sections: title + one-line pitch, GIF, Install (bookmarklet via install page link; userscript via `.user.js` link), Usage (panel controls, speeds, what happens at 2048 / game over), How it works (board from render-worker messages, expectimax), FAQ (stopped working after a site update; other 2048 sites unsupported), Development (`bun install`, `bun run test`, `bun run sim`, `bun run build`), Credits (nneonneo/2048-ai heuristic), Disclaimer (not affiliated with play2048.co / Gabriele Cirulli; for fun), License. `README.zh-CN.md` is the same content in Chinese; each links to the other at the top.
+- [ ] **Step 3:** Verify every link target in both READMEs exists (files) or matches `homepage` (URLs); `bun run test` and `bun run build` pass.
