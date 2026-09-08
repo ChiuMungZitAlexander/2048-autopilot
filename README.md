@@ -72,6 +72,9 @@ All of it runs in your browser. The autopilot makes no network requests and coll
 **I clicked the bookmark and nothing moves.**
 That's on purpose: the bookmark only opens the panel. Pick an algorithm and press **Start** (or **Step**).
 
+**It starts playing as soon as I click the bookmark / the panel shows no version.**
+That bookmark is an old copy: a bookmarklet keeps the code from the day you dragged it and doesn't update. The panel shows its version next to the title (v0.2.1 and later; the first version without auto-start is v0.2.0). Delete the old bookmark and drag the button from the [install page](https://chiumungzitalexander.github.io/2048-autopilot/) again.
+
 **It stopped working / says "The page is not responding".**
 The site probably changed its code. Everything site-specific lives in [`src/adapter/`](src/adapter/) — please [open an issue](https://github.com/ChiuMungZitAlexander/2048-autopilot/issues).
 

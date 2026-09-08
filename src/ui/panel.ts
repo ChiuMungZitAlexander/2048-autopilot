@@ -2,6 +2,7 @@
  * The small control panel in the bottom-right corner. Lives in a Shadow DOM
  * so the page's styles and ours never touch.
  */
+import { version } from '../../package.json';
 import { ALGORITHMS, type Algorithm } from '../ai/algorithms';
 import type { ControllerView, GameSummary, Speed, Status } from '../controller';
 
@@ -114,6 +115,7 @@ const CSS = `
 }
 .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
 .title { font-weight: 700; font-size: 14px; letter-spacing: 0.01em; }
+.version { margin-left: 1px; font-weight: 400; font-size: 11px; color: #8f887d; }
 .close { all: unset; cursor: pointer; padding: 0 4px; font-size: 18px; line-height: 1; color: #b9b2a7; }
 .close:hover, .close:focus-visible { color: #fff; }
 .status { min-height: 2.8em; color: #ddd5c8; }
@@ -160,7 +162,7 @@ export function createPanel(handlers: PanelHandlers): Panel {
     <style>${CSS}</style>
     <div class="panel" role="region" aria-label="2048 Autopilot">
       <div class="head">
-        <span class="title">2048 Autopilot</span>
+        <span class="title">2048 Autopilot <span class="version">v${version}</span></span>
         <button class="close" type="button" aria-label="${t.close}" title="${t.close}">×</button>
       </div>
       <div class="status" aria-live="polite"></div>

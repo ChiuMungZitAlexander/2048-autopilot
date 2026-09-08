@@ -72,6 +72,9 @@ AI 用 64 位压缩棋盘和预先算好的行移动表，在单独的 Web Worke
 **点了书签，棋盘没动？**
 这是故意的：点书签只打开面板。选好算法，点**开始**（或**走一步**）。
 
+**一点书签就自动开始玩了，或者面板上没有版本号？**
+这是旧版书签。书签工具保存的是拖进书签栏那天的代码，不会自动更新。面板标题旁会显示版本号（v0.2.1 起；v0.2.0 起不再自动开始）。删掉旧书签，从[安装页](https://chiumungzitalexander.github.io/2048-autopilot/)重新拖一次按钮。
+
 **不动了，或者提示"页面没有反应"？**
 多半是网站改了代码。和网站相关的代码都在 [`src/adapter/`](src/adapter/) 里，欢迎[提 issue](https://github.com/ChiuMungZitAlexander/2048-autopilot/issues)。
 

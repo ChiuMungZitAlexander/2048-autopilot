@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from 'vitest';
+import { version } from '../package.json';
 import type { ControllerView } from '../src/controller';
 import { createPanel } from '../src/ui/panel';
 
@@ -97,5 +98,11 @@ test('after a game ends, the status shows that game: algorithm, best tile, score
   expect(text).toContain('512');
   expect(text).toContain('6,789');
   expect(text).toContain('321');
+  panel.destroy();
+});
+
+test('shows the version, so an old bookmarklet is easy to spot', () => {
+  const panel = createPanel(noop);
+  expect(shadow().querySelector('.version')!.textContent).toBe(`v${version}`);
   panel.destroy();
 });
