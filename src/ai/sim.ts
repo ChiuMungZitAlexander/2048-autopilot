@@ -1,0 +1,50 @@
+/** Headless games for testing and tuning the AI. */
+import { emptyCells, maxTile, move, setCell, type Rows } from './board';
+import { bestMove } from './search';
+
+/** Small seeded PRNG (mulberry32). Returns floats in [0, 1). */
+export function createRng(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Place a 2 (p = 0.9) or 4 in a random empty cell. */
+export function spawn(rows: Rows, rng: () => number): Rows {
+  const empty = emptyCells(rows);
+  if (empty.length === 0) return rows;
+  const index = empty[Math.floor(rng() * empty.length)];
+  return setCell(rows, index, rng() < 0.9 ? 1 : 2);
+}
+
+export interface GameResult {
+  maxTile: number;
+  score: number;
+  moves: number;
+  msPerMove: number;
+}
+
+export function playGame(opts: { seed: number; stopAt?: number; maxDepth?: number }): GameResult {
+  const rng = createRng(opts.seed);
+  let rows: Rows = spawn(spawn([0, 0, 0, 0], rng), rng);
+  let score = 0;
+  let moves = 0;
+  let thinking = 0;
+
+  while (!opts.stopAt || maxTile(rows) < opts.stopAt) {
+    const t0 = performance.now();
+    const dir = bestMove(rows, { maxDepth: opts.maxDepth });
+    thinking += performance.now() - t0;
+    if (!dir) break;
+    const r = move(rows, dir);
+    score += r.gained;
+    rows = spawn(r.rows, rng);
+    moves++;
+  }
+  return { maxTile: maxTile(rows), score, moves, msPerMove: moves ? thinking / moves : 0 };
+}

@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>2048 Autopilot</title>
+  <meta name="description" content="One-click autopilot for play2048.co. Install as a bookmarklet or a userscript.">
+  <style>
+    :root {
+      --bg: #faf7f2; --surface: #ffffff; --text: #2b2722; --muted: #6f675d; --line: #e7e0d5;
+      --tile: #f2c14e; --tile-text: #2b2722; --tile-hover: #f6cf6e; --code: #f3eee6;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1b1916; --surface: #24211d; --text: #f1ece4; --muted: #b0a799; --line: #3a352f;
+        --tile: #f2c14e; --tile-text: #201d1a; --tile-hover: #f6cf6e; --code: #2d2924;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+    header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 32px; letter-spacing: -0.01em; }
+    .lang { display: flex; gap: 4px; }
+    .lang button {
+      font: inherit; font-size: 14px; padding: 2px 10px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--line); background: transparent; color: var(--muted);
+    }
+    .lang button[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
+    .pitch { color: var(--muted); margin: 8px 0 32px; font-size: 18px; }
+    section {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      padding: 24px; margin-bottom: 20px;
+    }
+    h2 { margin: 0 0 4px; font-size: 20px; }
+    .sub { color: var(--muted); margin: 0 0 16px; font-size: 14px; }
+    ol { margin: 0; padding-left: 1.3em; }
+    li + li { margin-top: 8px; }
+    .tile {
+      display: inline-block; padding: 10px 18px; border-radius: 10px; font-weight: 700;
+      background: var(--tile); color: var(--tile-text); text-decoration: none; cursor: grab;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.12);
+    }
+    .tile:hover { background: var(--tile-hover); }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0 4px; }
+    .ghost {
+      font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 10px; cursor: pointer;
+      border: 1px solid var(--line); background: transparent; color: var(--text);
+    }
+    a { color: inherit; }
+    code { background: var(--code); padding: 1px 6px; border-radius: 6px; font-size: 0.92em; }
+    footer { color: var(--muted); font-size: 14px; margin-top: 32px; }
+    [data-lang] { display: none; }
+    html[lang="en"] [data-lang="en"], html[lang="zh-CN"] [data-lang="zh"] { display: revert; }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>2048 Autopilot</h1>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-set-lang="en">English</button>
+      <button type="button" data-set-lang="zh-CN">中文</button>
+    </div>
+  </header>
+  <p class="pitch">
+    <span data-lang="en">Open <a href="https://play2048.co">play2048.co</a>, click once, and watch it play.</span>
+    <span data-lang="zh">打开 <a href="https://play2048.co">play2048.co</a>，点一下，它就自己玩下去。</span>
+  </p>
+
+  <section>
+    <h2><span data-lang="en">Bookmarklet</span><span data-lang="zh">书签工具</span></h2>
+    <p class="sub">
+      <span data-lang="en">Nothing to install. Tested in a Chromium-based desktop browser.</span>
+      <span data-lang="zh">不用安装任何东西。已在桌面版 Chromium 内核浏览器上测试。</span>
+    </p>
+    <ol>
+      <li>
+        <span data-lang="en">Drag this button to your bookmarks bar:</span>
+        <span data-lang="zh">把下面这个按钮拖到浏览器的书签栏：</span>
+        <div class="row">
+          <a class="tile" href="{{BOOKMARKLET_HREF}}" id="bookmarklet" title="Drag me to your bookmarks bar">2048 Autopilot</a>
+          <button class="ghost" type="button" id="copy">
+            <span data-lang="en">Copy code instead</span><span data-lang="zh">或者复制代码</span>
+          </button>
+        </div>
+        <p class="sub" id="copy-help">
+          <span data-lang="en">Can't drag? Copy the code, add any bookmark, and paste the code as its URL.</span>
+          <span data-lang="zh">拖不了的话：复制代码，随便新建一个书签，把网址换成这段代码。</span>
+        </p>
+      </li>
+      <li>
+        <span data-lang="en">Open <a href="https://play2048.co">play2048.co</a> and click the bookmark. A panel appears in the bottom-right corner and it starts playing.</span>
+        <span data-lang="zh">打开 <a href="https://play2048.co">play2048.co</a>，点这个书签。右下角会出现一个面板，然后开始自动玩。</span>
+      </li>
+      <li>
+        <span data-lang="en">Click the bookmark again (or the panel's button) to pause.</span>
+        <span data-lang="zh">再点一次书签（或面板上的按钮）就暂停。</span>
+      </li>
+    </ol>
+  </section>
+
+  <section>
+    <h2><span data-lang="en">Userscript</span><span data-lang="zh">油猴脚本</span></h2>
+    <p class="sub">
+      <span data-lang="en">The panel shows up every time you open play2048.co. Beta: not yet tested in Tampermonkey or Violentmonkey.</span>
+      <span data-lang="zh">每次打开 play2048.co，面板都会自动出现。测试版：还没有在 Tampermonkey 或 Violentmonkey 里实测过。</span>
+    </p>
+    <ol>
+      <li>
+        <span data-lang="en">Install <a href="https://www.tampermonkey.net/">Tampermonkey</a> or <a href="https://violentmonkey.github.io/">Violentmonkey</a>.</span>
+        <span data-lang="zh">先装好 <a href="https://www.tampermonkey.net/">Tampermonkey</a> 或 <a href="https://violentmonkey.github.io/">Violentmonkey</a>。</span>
+      </li>
+      <li>
+        <a class="tile" href="{{USERSCRIPT_URL}}"><span data-lang="en">Install the userscript</span><span data-lang="zh">安装油猴脚本</span></a>
+      </li>
+      <li>
+        <span data-lang="en">Open <a href="https://play2048.co">play2048.co</a> and press <b>Start</b> in the panel.</span>
+        <span data-lang="zh">打开 <a href="https://play2048.co">play2048.co</a>，点面板上的<b>开始</b>。</span>
+      </li>
+    </ol>
+  </section>
+
+  <footer>
+    <span data-lang="en">Version {{VERSION}} · <a href="{{REPO_URL}}">Source on GitHub</a> · Not affiliated with play2048.co.</span>
+    <span data-lang="zh">版本 {{VERSION}} · <a href="{{REPO_URL}}">GitHub 源码</a> · 与 play2048.co 无关。</span>
+  </footer>
+</main>
+<script>
+  (function () {
+    var root = document.documentElement;
+    function setLang(lang) {
+      root.lang = lang;
+      document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.getAttribute('data-set-lang') === lang));
+      });
+      try { localStorage.setItem('lang', lang); } catch (e) {}
+    }
+    var saved = null;
+    try { saved = localStorage.getItem('lang'); } catch (e) {}
+    setLang(saved || (/^zh/i.test(navigator.language || '') ? 'zh-CN' : 'en'));
+    document.querySelectorAll('[data-set-lang]').forEach(function (b) {
+      b.addEventListener('click', function () { setLang(b.getAttribute('data-set-lang')); });
+    });
+
+    var link = document.getElementById('bookmarklet');
+    link.addEventListener('click', function (e) {
+      e.preventDefault();
+      alert(root.lang === 'en'
+        ? 'Drag this button to your bookmarks bar, then click it on play2048.co.'
+        : '请把这个按钮拖到书签栏，然后在 play2048.co 上点它。');
+    });
+    var copy = document.getElementById('copy');
+    copy.addEventListener('click', function () {
+      var text = link.getAttribute('href');
+      navigator.clipboard.writeText(text).then(function () {
+        copy.textContent = root.lang === 'en' ? 'Copied' : '已复制';
+      }, function () {
+        prompt('Copy:', text);
+      });
+    });
+  })();
+</script>
+</body>
+</html>

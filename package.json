@@ -1,0 +1,30 @@
+{
+  "name": "2048-autopilot",
+  "version": "0.1.0",
+  "description": "One-click autopilot for play2048.co — a bookmarklet and userscript that plays 2048 for you.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://chiumungzitalexander.github.io/2048-autopilot/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ChiuMungZitAlexander/2048-autopilot"
+  },
+  "scripts": {
+    "build": "tsx scripts/build.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "sim": "tsx scripts/sim.ts"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "jsdom": "^29.1.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
