@@ -1,6 +1,6 @@
 {
   "name": "2048-autopilot",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One-click autopilot for play2048.co — a bookmarklet and userscript that plays 2048 for you.",
   "private": true,
   "type": "module",
