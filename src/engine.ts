@@ -2,24 +2,26 @@
  * Runs the AI in a Blob-URL Web Worker so the page stays responsive, and
  * falls back to computing on the main thread if a worker cannot be used.
  */
-import { bestMove, fromGrid, type Dir } from './ai/index';
+import { DEFAULT_ALGORITHM, chooseMove, fromGrid, type Algorithm, type Dir } from './ai/index';
 import type { WorkerResponse } from './ai/worker';
 
 export interface Engine {
-  bestMove(grid: number[][]): Promise<Dir | null>;
+  /** The move `algorithm` (expectimax by default) picks for `grid[y][x]`. */
+  bestMove(grid: number[][], algorithm?: Algorithm): Promise<Dir | null>;
   dispose(): void;
 }
 
 interface Pending {
   grid: number[][];
+  algorithm: Algorithm;
   resolve(dir: Dir | null): void;
   reject(err: Error): void;
 }
 
-function computeInThread(grid: number[][]): Promise<Dir | null> {
+function computeInThread(grid: number[][], algorithm: Algorithm): Promise<Dir | null> {
   return new Promise((resolve, reject) => {
     try {
-      resolve(bestMove(fromGrid(grid)));
+      resolve(chooseMove(fromGrid(grid), algorithm));
     } catch (e) {
       reject(e instanceof Error ? e : new Error(String(e)));
     }
@@ -37,7 +39,7 @@ export function createEngine(workerSource: string | null): Engine {
     worker = null;
     for (const [id, p] of pending) {
       pending.delete(id);
-      computeInThread(p.grid).then(p.resolve, p.reject);
+      computeInThread(p.grid, p.algorithm).then(p.resolve, p.reject);
     }
   }
 
@@ -62,12 +64,12 @@ export function createEngine(workerSource: string | null): Engine {
   }
 
   return {
-    bestMove(grid) {
-      if (!worker) return computeInThread(grid);
+    bestMove(grid, algorithm = DEFAULT_ALGORITHM) {
+      if (!worker) return computeInThread(grid, algorithm);
       const id = nextId++;
       return new Promise((resolve, reject) => {
-        pending.set(id, { grid, resolve, reject });
-        worker!.postMessage({ id, grid });
+        pending.set(id, { grid, algorithm, resolve, reject });
+        worker!.postMessage({ id, grid, algorithm });
       });
     },
     dispose() {

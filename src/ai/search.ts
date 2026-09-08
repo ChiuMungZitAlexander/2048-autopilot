@@ -117,7 +117,8 @@ function chanceNode(state: SearchState, rows: Rows, prob: number): number {
   return value;
 }
 
-function distinctTiles(rows: Rows): number {
+/** Number of different tile values on the board. */
+export function distinctTiles(rows: Rows): number {
   let mask = 0;
   for (const row of rows) {
     for (let x = 0; x < 4; x++) mask |= 1 << ((row >> (4 * x)) & 0xf);

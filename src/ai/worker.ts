@@ -1,9 +1,11 @@
-/** Web Worker entry: answers `{ id, grid }` with `{ id, dir }`. */
-import { bestMove, fromGrid, type Dir } from './index';
+/** Web Worker entry: answers `{ id, grid, algorithm }` with `{ id, dir }`. */
+import { DEFAULT_ALGORITHM, chooseMove, fromGrid, isAlgorithm, type Algorithm, type Dir } from './index';
 
 export interface WorkerRequest {
   id: number;
   grid: number[][];
+  /** Defaults to expectimax. */
+  algorithm?: Algorithm;
 }
 
 export interface WorkerResponse {
@@ -14,7 +16,9 @@ export interface WorkerResponse {
 
 export function handleRequest(req: WorkerRequest): WorkerResponse {
   try {
-    return { id: req.id, dir: bestMove(fromGrid(req.grid)) };
+    const algorithm = req.algorithm ?? DEFAULT_ALGORITHM;
+    if (!isAlgorithm(algorithm)) return { id: req.id, error: `unknown algorithm: ${String(algorithm)}` };
+    return { id: req.id, dir: chooseMove(fromGrid(req.grid), algorithm) };
   } catch (e) {
     return { id: req.id, error: e instanceof Error ? e.message : String(e) };
   }

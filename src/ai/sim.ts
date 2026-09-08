@@ -1,5 +1,6 @@
 /** Headless games for testing and tuning the AI. */
 import { emptyCells, maxTile, move, setCell, type Rows } from './board';
+import { chooseMove, type Algorithm } from './algorithms';
 import { bestMove } from './search';
 
 /** Small seeded PRNG (mulberry32). Returns floats in [0, 1). */
@@ -29,8 +30,13 @@ export interface GameResult {
   msPerMove: number;
 }
 
-export function playGame(opts: { seed: number; stopAt?: number; maxDepth?: number }): GameResult {
+/**
+ * Play one seeded game. Without `algorithm` it uses the expectimax search with
+ * `maxDepth`; with one, the panel's move picker of that name.
+ */
+export function playGame(opts: { seed: number; stopAt?: number; maxDepth?: number; algorithm?: Algorithm }): GameResult {
   const rng = createRng(opts.seed);
+  const aiRng = createRng(opts.seed ^ 0x5bd1e995); // Monte Carlo's own random source
   let rows: Rows = spawn(spawn([0, 0, 0, 0], rng), rng);
   let score = 0;
   let moves = 0;
@@ -38,7 +44,9 @@ export function playGame(opts: { seed: number; stopAt?: number; maxDepth?: numbe
 
   while (!opts.stopAt || maxTile(rows) < opts.stopAt) {
     const t0 = performance.now();
-    const dir = bestMove(rows, { maxDepth: opts.maxDepth });
+    const dir = opts.algorithm
+      ? chooseMove(rows, opts.algorithm, aiRng)
+      : bestMove(rows, { maxDepth: opts.maxDepth });
     thinking += performance.now() - t0;
     if (!dir) break;
     const r = move(rows, dir);
