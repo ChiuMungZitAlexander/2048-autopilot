@@ -15,7 +15,11 @@ const shadow = () => (document.querySelector('[data-2048-autopilot]') as HTMLEle
 describe('isSupportedPage', () => {
   test.each([
     ['play2048.co', true],
+    ['2048.org', true],
+    ['www.2048.org', true],
     ['example.com', false],
+    ['evil2048.org', false],
+    ['2048.org.evil.com', false],
     ['next.play2048.co', false],
     ['play2048.co.evil.com', false],
   ])('%s -> %s', (hostname, expected) => {
@@ -49,6 +53,7 @@ describe('boot', () => {
     const before = FakeWorker.prototype.postMessage;
     boot('bookmarklet', { hostname: 'example.com' });
     expect(alert).toHaveBeenCalledWith(expect.stringContaining('play2048.co'));
+    expect(alert).toHaveBeenCalledWith(expect.stringContaining('2048.org'));
     expect(FakeWorker.prototype.postMessage).toBe(before);
     expect(document.querySelector('[data-2048-autopilot]')).toBeNull();
   });
@@ -80,6 +85,24 @@ describe('boot', () => {
     select.dispatchEvent(new Event('change'));
     shadow().querySelector<HTMLButtonElement>('[data-speed="fast"]')!.click();
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ algorithm: 'rule', speed: 'fast' });
+  });
+
+  test('on 2048.org it reads the saved game and presses keys the page understands', async () => {
+    const cells = [0, 1, 2, 3].map((x) => [0, 1, 2, 3].map((y) => (x === 0 && y < 2 ? { value: 2 } : null)));
+    localStorage.setItem('gameState', JSON.stringify({ grid: { size: 4, cells }, score: 0, over: false, won: false }));
+    const keyCodes: number[] = [];
+    const onKey = (e: KeyboardEvent) => void keyCodes.push(e.keyCode);
+    document.addEventListener('keydown', onKey);
+    const before = FakeWorker.prototype.postMessage;
+    try {
+      boot('bookmarklet', { hostname: 'www.2048.org' });
+      expect(FakeWorker.prototype.postMessage).toBe(before); // no play2048.co hook here
+      shadow().querySelector<HTMLButtonElement>('.toggle')!.click();
+      await vi.waitFor(() => expect(keyCodes.length).toBeGreaterThan(0));
+      expect([37, 38, 39, 40]).toContain(keyCodes[0]);
+    } finally {
+      document.removeEventListener('keydown', onKey);
+    }
   });
 
   test('userscript shows the panel but waits for the user to press Start', () => {

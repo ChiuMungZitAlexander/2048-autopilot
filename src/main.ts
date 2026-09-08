@@ -1,13 +1,8 @@
 /**
- * Wires the adapter, engine, controller and panel together.
+ * Wires the site adapter, engine, controller and panel together.
  * `boot` is called by the bookmarklet and userscript entry files.
  */
-import {
-  clickContinue,
-  installHook,
-  pressKey,
-  requestSnapshot,
-} from './adapter/play2048';
+import { SUPPORTED_SITES, adapterFor } from './adapter/index';
 import { createController, type ControllerView } from './controller';
 import { createEngine } from './engine';
 import { loadSettings, saveSettings } from './settings';
@@ -28,7 +23,7 @@ interface Instance {
 type AutopilotWindow = Window & { __2048_autopilot__?: Instance };
 
 export function isSupportedPage(loc: { hostname: string }): boolean {
-  return loc.hostname === 'play2048.co';
+  return adapterFor(loc.hostname) !== null;
 }
 
 /** Browsers can block localStorage (privacy settings); then nothing is remembered. */
@@ -46,8 +41,11 @@ function pageStorage(): Pick<Storage, 'getItem' | 'setItem'> {
  */
 export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
   const hostname = opts.hostname ?? location.hostname;
-  if (!isSupportedPage({ hostname })) {
-    if (mode === 'bookmarklet') window.alert('2048 Autopilot only works on https://play2048.co');
+  const adapter = adapterFor(hostname);
+  if (!adapter) {
+    if (mode === 'bookmarklet') {
+      window.alert(`2048 Autopilot works on ${SUPPORTED_SITES.map((s) => `https://${s}`).join(' and ')}`);
+    }
     return;
   }
 
@@ -63,9 +61,10 @@ export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
   let panel: Panel | null = null;
   const controller = createController({
     engine,
-    pressKey,
-    requestSnapshot,
-    clickContinue,
+    pressKey: adapter.pressKey,
+    requestSnapshot: adapter.requestSnapshot,
+    clickContinue: adapter.clickContinue,
+    classify: adapter.classify,
     onChange: (view) => panel?.render(view),
   });
   controller.setAlgorithm(settings.algorithm);
@@ -74,7 +73,7 @@ export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
     const { algorithm, speed } = controller.view();
     saveSettings(storage, { algorithm, speed });
   };
-  const uninstall = installHook((s) => controller.onSnapshot(s));
+  const uninstall = adapter.install((s) => controller.onSnapshot(s));
 
   const instance: Instance = {
     start: () => controller.start(),

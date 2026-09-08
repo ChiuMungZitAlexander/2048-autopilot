@@ -15,17 +15,9 @@
  *   the canvas container) makes the page re-send `update` without a move.
  */
 import type { Dir } from '../ai/board';
+import type { GameSnapshot, SiteAdapter, StateClass } from './types';
 
-export interface GameSnapshot {
-  /** `grid[y][x]` tile value, 0 for empty. */
-  grid: number[][];
-  state: string;
-  score: number;
-  moveCount: number;
-}
-
-/** `busy`: the player is choosing a power-up target; moves wait until they finish. */
-export type StateClass = 'playable' | 'won' | 'over' | 'busy' | 'unknown';
+export type { GameSnapshot, StateClass } from './types';
 
 export function classifyState(state: string): StateClass {
   switch (state) {
@@ -116,3 +108,11 @@ export function clickContinue(): boolean {
   }
   return false;
 }
+
+export const play2048Adapter: SiteAdapter = {
+  install: installHook,
+  pressKey,
+  requestSnapshot,
+  clickContinue,
+  classify: classifyState,
+};

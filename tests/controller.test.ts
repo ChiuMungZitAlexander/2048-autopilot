@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Dir } from '../src/ai/board';
-import type { GameSnapshot } from '../src/adapter/play2048';
+import { classifyState, type GameSnapshot } from '../src/adapter/play2048';
 import type { Algorithm } from '../src/ai/algorithms';
 import { createController, type ControllerView } from '../src/controller';
 
@@ -25,6 +25,7 @@ function setup(opts: { moves?: Array<Dir | null>; continueResults?: boolean[] } 
     pressKey: vi.fn((d: Dir) => void pressed.push(d)),
     requestSnapshot: vi.fn(),
     clickContinue: vi.fn(() => (continueResults.length ? continueResults.shift()! : true)),
+    classify: vi.fn(classifyState),
     onChange: vi.fn((_v: ControllerView) => {}),
     timeoutMs: 1000,
   };
@@ -279,10 +280,39 @@ describe('controller', () => {
     expect(c.view().lastGame).toBeNull();
   });
 
+  test("reads the game state through the adapter's classify", async () => {
+    const { c, deps, pressed } = setup();
+    deps.classify.mockImplementation((s: string) => (s === 'done' ? 'over' : 'playable'));
+    c.onSnapshot(snap(5, 'done'));
+    c.start();
+    await tick();
+    expect(pressed).toEqual([]);
+    expect(c.view().status).toBe('game-over');
+  });
+
   test('shows the score', () => {
     const { c } = setup();
     c.onSnapshot(snap(5, 'playing', GRID, 1234));
     expect(c.view().score).toBe(1234);
+  });
+
+  test('a board delivered synchronously by requestSnapshot is used without probing (2048.org)', async () => {
+    const { c, deps, pressed } = setup({ moves: ['up'] });
+    deps.requestSnapshot.mockImplementation(() => c.onSnapshot(snap(5)));
+    c.step();
+    await tick();
+    expect(pressed).toEqual(['up']);
+  });
+
+  test('a probe move answered synchronously stops the probing', async () => {
+    const { c, deps, pressed } = setup({ moves: ['down'] });
+    deps.pressKey.mockImplementation((d: Dir) => {
+      pressed.push(d);
+      c.onSnapshot(snap(pressed.length));
+    });
+    c.start();
+    await tick(600);
+    expect(pressed.slice(0, 2)).toEqual(['left', 'down']);
   });
 
   test('a first Step that had to probe for the board stops there: the probe was its one move (play2048.co)', async () => {
@@ -296,6 +326,18 @@ describe('controller', () => {
     await tick(3000);
     expect(pressed).toEqual(['left']);
     expect(engine.bestMove).not.toHaveBeenCalled();
+    expect(c.view()).toMatchObject({ running: false, status: 'paused' });
+  });
+
+  test('a first Step whose probe is answered synchronously is one move too', async () => {
+    const { c, deps, pressed } = setup({ moves: ['down'] });
+    deps.pressKey.mockImplementation((d: Dir) => {
+      pressed.push(d);
+      c.onSnapshot(snap(pressed.length));
+    });
+    c.step();
+    await tick(3000);
+    expect(pressed).toEqual(['left']);
     expect(c.view()).toMatchObject({ running: false, status: 'paused' });
   });
 });

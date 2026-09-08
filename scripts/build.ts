@@ -39,8 +39,10 @@ const header = `// ==UserScript==
 // @name         2048 Autopilot
 // @namespace    ${repoUrl}
 // @version      ${pkg.version}
-// @description  Plays play2048.co for you. Use the panel in the bottom-right corner.
+// @description  Plays 2048 for you on play2048.co and 2048.org. Use the panel in the bottom-right corner.
 // @match        https://play2048.co/*
+// @match        https://2048.org/*
+// @match        https://www.2048.org/*
 // @run-at       document-start
 // @grant        none
 // @sandbox      raw

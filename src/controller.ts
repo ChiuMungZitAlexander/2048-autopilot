@@ -4,7 +4,7 @@
  */
 import { DEFAULT_ALGORITHM, type Algorithm } from './ai/algorithms';
 import { fromGrid, type Dir } from './ai/board';
-import { classifyState, type GameSnapshot } from './adapter/play2048';
+import type { GameSnapshot, StateClass } from './adapter/types';
 import type { Engine } from './engine';
 
 export type Speed = 'fast' | 'normal' | 'slow';
@@ -45,6 +45,8 @@ export interface ControllerDeps {
   pressKey(dir: Dir): void;
   requestSnapshot(): void;
   clickContinue(): boolean;
+  /** The site adapter's reading of `GameSnapshot.state`. */
+  classify(state: string): StateClass;
   onChange(view: ControllerView): void;
   /** How long to wait for the page to answer a key press. */
   timeoutMs?: number;
@@ -141,15 +143,18 @@ export function createController(deps: ControllerDeps): Controller {
 
     while (live()) {
       // 1. Get a board. With none yet, nudge the page, then probe with moves.
+      // Read `seq` before asking: some sites answer synchronously, inside the call.
       if (!latest) {
+        let before = seq;
         deps.requestSnapshot();
-        let got = await waitForSnapshot(seq, probeWaitMs);
+        let got = await waitForSnapshot(before, probeWaitMs);
         let probed = false;
         for (const dir of PROBE_ORDER) {
           if (got || !live()) break;
+          before = seq;
           deps.pressKey(dir);
           probed = true;
-          got = await waitForSnapshot(seq, probeWaitMs);
+          got = await waitForSnapshot(before, probeWaitMs);
         }
         if (!live()) return;
         if (!got) return stop('no-board');
@@ -160,7 +165,7 @@ export function createController(deps: ControllerDeps): Controller {
 
       const snap = latest;
       const snapSeq = seq;
-      let kind = classifyState(snap.state);
+      let kind = deps.classify(snap.state);
       if (kind === 'won' && continuedSeq === snapSeq) kind = 'playable';
 
       if (kind !== 'won') continueAttempts = 0;
