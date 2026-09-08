@@ -2,13 +2,18 @@
  * The small control panel in the bottom-right corner. Lives in a Shadow DOM
  * so the page's styles and ours never touch.
  */
-import type { ControllerView, Speed, Status } from '../controller';
+import { ALGORITHMS, type Algorithm } from '../ai/algorithms';
+import type { ControllerView, GameSummary, Speed, Status } from '../controller';
 
 export interface PanelHandlers {
   onToggle(): void;
+  onStep(): void;
   onSpeed(speed: Speed): void;
+  onAlgorithm(algorithm: Algorithm): void;
   onClose(): void;
 }
+
+const num = (n: number) => n.toLocaleString('en-US');
 
 export interface Panel {
   render(view: ControllerView): void;
@@ -19,9 +24,21 @@ const STRINGS = {
   en: {
     start: 'Start',
     pause: 'Pause',
+    step: 'Step',
     close: 'Close',
     best: 'Best tile',
+    score: 'Score',
     moves: 'Moves',
+    algorithm: 'Algorithm',
+    algorithms: {
+      rule: 'Corner rule',
+      montecarlo: 'Monte Carlo',
+      minimax: 'Minimax (worst-case tiles)',
+      expectimax: 'Expectimax (standard)',
+      'expectimax-deep': 'Expectimax (deep)',
+    } as Record<Algorithm, string>,
+    summary: (name: string, g: GameSummary) =>
+      `Game over. ${name}: best tile ${g.maxTile}, score ${num(g.score)}, ${num(g.moves)} moves.`,
     speeds: { fast: 'Fast', normal: 'Normal', slow: 'Slow' } as Record<Speed, string>,
     status: {
       idle: 'Ready. Press Start.',
@@ -37,9 +54,21 @@ const STRINGS = {
   zh: {
     start: '开始',
     pause: '暂停',
+    step: '走一步',
     close: '关闭',
     best: '最大方块',
+    score: '分数',
     moves: '步数',
+    algorithm: '算法',
+    algorithms: {
+      rule: '固定规则（角落）',
+      montecarlo: '蒙特卡洛（随机模拟）',
+      minimax: 'Minimax（防最坏出块）',
+      expectimax: 'Expectimax（标准）',
+      'expectimax-deep': 'Expectimax（深搜）',
+    } as Record<Algorithm, string>,
+    summary: (name: string, g: GameSummary) =>
+      `游戏结束：${name}，最大 ${g.maxTile}，分数 ${num(g.score)}，共 ${num(g.moves)} 步。`,
     speeds: { fast: '快', normal: '中', slow: '慢' } as Record<Speed, string>,
     status: {
       idle: '准备好了，点"开始"。',
@@ -88,15 +117,28 @@ const CSS = `
 .close { all: unset; cursor: pointer; padding: 0 4px; font-size: 18px; line-height: 1; color: #b9b2a7; }
 .close:hover, .close:focus-visible { color: #fff; }
 .status { min-height: 2.8em; color: #ddd5c8; }
-.stats { display: flex; gap: 14px; margin: 6px 0 10px; }
-.stat b { display: block; font-size: 18px; color: #fff; font-variant-numeric: tabular-nums; }
+.stats { display: flex; gap: 12px; margin: 6px 0 10px; }
+.stat b { display: block; font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
 .stat span { font-size: 11px; color: #b9b2a7; }
-.toggle {
-  all: unset; box-sizing: border-box; width: 100%; text-align: center; cursor: pointer;
-  padding: 8px 0; border-radius: 8px; font-weight: 700; color: #201d1a; background: #f2c14e;
+.algo { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 11px; color: #b9b2a7; }
+.algo select {
+  width: 100%; font: inherit; font-size: 12px; color: #f7f3ec; background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px; padding: 3px 4px;
 }
+.algo option { color: #201d1a; background: #fff; }
+.buttons { display: flex; gap: 6px; }
+.toggle, .step {
+  all: unset; box-sizing: border-box; text-align: center; cursor: pointer;
+  padding: 8px 0; border-radius: 8px; font-weight: 700;
+}
+.toggle { flex: 2; color: #201d1a; background: #f2c14e; }
 .toggle:hover { background: #f6cf6e; }
-.toggle:focus-visible, .speed button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.step { flex: 1; color: #f7f3ec; background: rgba(255, 255, 255, 0.12); }
+.step:hover { background: rgba(255, 255, 255, 0.2); }
+.step[disabled] { opacity: 0.4; cursor: default; }
+.toggle:focus-visible, .step:focus-visible, .algo select:focus-visible, .speed button:focus-visible {
+  outline: 2px solid #fff; outline-offset: 2px;
+}
 .speed { display: flex; gap: 4px; margin-top: 8px; }
 .speed button {
   all: unset; flex: 1; text-align: center; cursor: pointer; padding: 4px 0; border-radius: 6px;
@@ -124,9 +166,16 @@ export function createPanel(handlers: PanelHandlers): Panel {
       <div class="status" aria-live="polite"></div>
       <div class="stats">
         <div class="stat"><b class="max">–</b><span>${t.best}</span></div>
+        <div class="stat"><b class="score">0</b><span>${t.score}</span></div>
         <div class="stat"><b class="moves">0</b><span>${t.moves}</span></div>
       </div>
-      <button class="toggle" type="button"></button>
+      <label class="algo"><span>${t.algorithm}</span><select>
+        ${ALGORITHMS.map((a) => `<option value="${a}">${t.algorithms[a]}</option>`).join('')}
+      </select></label>
+      <div class="buttons">
+        <button class="toggle" type="button"></button>
+        <button class="step" type="button">${t.step}</button>
+      </div>
       <div class="speed" role="group">
         ${(['fast', 'normal', 'slow'] as Speed[])
           .map((s) => `<button type="button" data-speed="${s}" aria-pressed="false">${t.speeds[s]}</button>`)
@@ -137,6 +186,9 @@ export function createPanel(handlers: PanelHandlers): Panel {
   const $ = <T extends Element>(sel: string) => root.querySelector(sel) as T;
   $<HTMLButtonElement>('.close').addEventListener('click', () => handlers.onClose());
   $<HTMLButtonElement>('.toggle').addEventListener('click', () => handlers.onToggle());
+  $<HTMLButtonElement>('.step').addEventListener('click', () => handlers.onStep());
+  const select = $<HTMLSelectElement>('select');
+  select.addEventListener('change', () => handlers.onAlgorithm(select.value as Algorithm));
   root.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
     b.addEventListener('click', () => handlers.onSpeed(b.dataset.speed as Speed)),
   );
@@ -145,10 +197,16 @@ export function createPanel(handlers: PanelHandlers): Panel {
 
   return {
     render(view) {
-      $<HTMLElement>('.status').textContent = t.status[view.status];
+      $<HTMLElement>('.status').textContent =
+        view.status === 'game-over' && view.lastGame
+          ? t.summary(t.algorithms[view.lastGame.algorithm], view.lastGame)
+          : t.status[view.status];
       $<HTMLElement>('.max').textContent = view.maxTile ? String(view.maxTile) : '–';
-      $<HTMLElement>('.moves').textContent = String(view.moves);
+      $<HTMLElement>('.score').textContent = num(view.score);
+      $<HTMLElement>('.moves').textContent = num(view.moves);
       $<HTMLElement>('.toggle').textContent = view.running ? t.pause : t.start;
+      $<HTMLButtonElement>('.step').disabled = view.running;
+      if (select.value !== view.algorithm) select.value = view.algorithm;
       root.querySelectorAll<HTMLButtonElement>('[data-speed]').forEach((b) =>
         b.setAttribute('aria-pressed', String(b.dataset.speed === view.speed)),
       );

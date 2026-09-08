@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { Dir } from '../src/ai/board';
 import type { GameSnapshot } from '../src/adapter/play2048';
+import type { Algorithm } from '../src/ai/algorithms';
 import { createController, type ControllerView } from '../src/controller';
 
 const GRID = [
@@ -10,13 +11,13 @@ const GRID = [
   [0, 0, 0, 2],
 ];
 
-function snap(moveCount: number, state = 'playing', grid = GRID): GameSnapshot {
-  return { grid, state, score: 0, moveCount };
+function snap(moveCount: number, state = 'playing', grid = GRID, score = 0): GameSnapshot {
+  return { grid, state, score, moveCount };
 }
 
 function setup(opts: { moves?: Array<Dir | null>; continueResults?: boolean[] } = {}) {
   const moves = [...(opts.moves ?? [])];
-  const engine = { bestMove: vi.fn(async (_grid: number[][]) => (moves.length ? moves.shift()! : 'left') as Dir | null), dispose: vi.fn() };
+  const engine = { bestMove: vi.fn(async (_grid: number[][], _algorithm: Algorithm) => (moves.length ? moves.shift()! : 'left') as Dir | null), dispose: vi.fn() };
   const pressed: Dir[] = [];
   const continueResults = [...(opts.continueResults ?? [true])];
   const deps = {
@@ -46,7 +47,7 @@ describe('controller', () => {
     c.onSnapshot(snap(5));
     c.start();
     await tick();
-    expect(engine.bestMove).toHaveBeenCalledWith(GRID);
+    expect(engine.bestMove).toHaveBeenCalledWith(GRID, 'expectimax');
     expect(pressed).toEqual(['up']);
     expect(c.view()).toMatchObject({ running: true, status: 'running' });
   });
@@ -214,5 +215,87 @@ describe('controller', () => {
     c.onSnapshot(snap(5, 'playing', [[2, 0, 0, 0], [0, 512, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]));
     expect(c.view().maxTile).toBe(512);
     expect(deps.onChange).toHaveBeenCalled();
+  });
+
+  test('asks the engine with the chosen algorithm; a change applies from the next move', async () => {
+    const { c, engine } = setup({ moves: ['up', 'left'] });
+    expect(c.view().algorithm).toBe('expectimax');
+    c.setAlgorithm('minimax');
+    c.onSnapshot(snap(5));
+    c.start();
+    await tick();
+    expect(engine.bestMove).toHaveBeenLastCalledWith(GRID, 'minimax');
+    c.setAlgorithm('rule');
+    c.onSnapshot(snap(6));
+    await tick(200);
+    expect(engine.bestMove).toHaveBeenLastCalledWith(GRID, 'rule');
+    expect(c.view().algorithm).toBe('rule');
+  });
+
+  test('step makes exactly one move, then stops', async () => {
+    const { c, pressed } = setup({ moves: ['up', 'left'] });
+    c.onSnapshot(snap(5));
+    c.step();
+    await tick();
+    expect(pressed).toEqual(['up']);
+    c.onSnapshot(snap(6));
+    await tick(5000);
+    expect(pressed).toEqual(['up']);
+    expect(c.view()).toMatchObject({ running: false, status: 'paused' });
+  });
+
+  test('step does nothing while running', async () => {
+    const { c, pressed } = setup({ moves: ['up', 'left'] });
+    c.onSnapshot(snap(5));
+    c.start();
+    await tick();
+    c.step();
+    await tick();
+    expect(pressed).toEqual(['up']);
+    expect(c.view().running).toBe(true);
+  });
+
+  test('when a game ends, the view keeps its summary: algorithm, best tile, score, moves', async () => {
+    const { c } = setup();
+    const board = [[2, 0, 0, 0], [0, 512, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]];
+    c.setAlgorithm('minimax');
+    c.onSnapshot(snap(321, 'gameOver', board, 6789));
+    c.start();
+    await tick();
+    expect(c.view()).toMatchObject({
+      status: 'game-over',
+      lastGame: { algorithm: 'minimax', maxTile: 512, score: 6789, moves: 321 },
+    });
+  });
+
+  test('starting again clears the last game summary', async () => {
+    const { c } = setup({ moves: [null, 'up'] });
+    c.onSnapshot(snap(9, 'playing', GRID, 100));
+    c.start();
+    await tick();
+    expect(c.view().lastGame).toMatchObject({ score: 100, moves: 9 });
+    c.onSnapshot(snap(0, 'fresh'));
+    c.start();
+    expect(c.view().lastGame).toBeNull();
+  });
+
+  test('shows the score', () => {
+    const { c } = setup();
+    c.onSnapshot(snap(5, 'playing', GRID, 1234));
+    expect(c.view().score).toBe(1234);
+  });
+
+  test('a first Step that had to probe for the board stops there: the probe was its one move (play2048.co)', async () => {
+    const { c, deps, pressed, engine } = setup({ moves: ['down'] });
+    // play2048.co only reports the board after a move, a moment later.
+    deps.pressKey.mockImplementation((d: Dir) => {
+      pressed.push(d);
+      setTimeout(() => c.onSnapshot(snap(1)), 20);
+    });
+    c.step();
+    await tick(3000);
+    expect(pressed).toEqual(['left']);
+    expect(engine.bestMove).not.toHaveBeenCalled();
+    expect(c.view()).toMatchObject({ running: false, status: 'paused' });
   });
 });

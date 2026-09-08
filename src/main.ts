@@ -10,6 +10,7 @@ import {
 } from './adapter/play2048';
 import { createController, type ControllerView } from './controller';
 import { createEngine } from './engine';
+import { loadSettings, saveSettings } from './settings';
 import { createPanel, type Panel } from './ui/panel';
 
 /** Minified AI worker code, injected by the build. */
@@ -18,7 +19,8 @@ declare const __WORKER_SOURCE__: string | undefined;
 export type Mode = 'bookmarklet' | 'userscript';
 
 interface Instance {
-  toggle(): void;
+  start(): void;
+  pause(): void;
   close(): void;
   view(): ControllerView;
 }
@@ -29,6 +31,19 @@ export function isSupportedPage(loc: { hostname: string }): boolean {
   return loc.hostname === 'play2048.co';
 }
 
+/** Browsers can block localStorage (privacy settings); then nothing is remembered. */
+function pageStorage(): Pick<Storage, 'getItem' | 'setItem'> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}
+
+/**
+ * Show the panel. Play starts from its Start button; clicking the bookmarklet
+ * again pauses a running game (and does nothing otherwise).
+ */
 export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
   const hostname = opts.hostname ?? location.hostname;
   if (!isSupportedPage({ hostname })) {
@@ -38,10 +53,12 @@ export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
 
   const w = window as AutopilotWindow;
   if (w.__2048_autopilot__) {
-    w.__2048_autopilot__.toggle();
+    w.__2048_autopilot__.pause();
     return;
   }
 
+  const storage = pageStorage();
+  const settings = loadSettings(storage);
   const engine = createEngine(typeof __WORKER_SOURCE__ === 'string' ? __WORKER_SOURCE__ : null);
   let panel: Panel | null = null;
   const controller = createController({
@@ -51,14 +68,21 @@ export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
     clickContinue,
     onChange: (view) => panel?.render(view),
   });
-  const uninstallHook = installHook((s) => controller.onSnapshot(s));
+  controller.setAlgorithm(settings.algorithm);
+  controller.setSpeed(settings.speed);
+  const remember = () => {
+    const { algorithm, speed } = controller.view();
+    saveSettings(storage, { algorithm, speed });
+  };
+  const uninstall = installHook((s) => controller.onSnapshot(s));
 
   const instance: Instance = {
-    toggle: () => controller.toggle(),
+    start: () => controller.start(),
+    pause: () => controller.pause(),
     view: () => controller.view(),
     close() {
       controller.pause();
-      uninstallHook();
+      uninstall();
       engine.dispose();
       panel?.destroy();
       panel = null;
@@ -71,13 +95,19 @@ export function boot(mode: Mode, opts: { hostname?: string } = {}): void {
     if (w.__2048_autopilot__ !== instance) return; // closed before the page was ready
     panel = createPanel({
       onToggle: () => controller.toggle(),
-      onSpeed: (speed) => controller.setSpeed(speed),
+      onStep: () => controller.step(),
+      onSpeed: (speed) => {
+        controller.setSpeed(speed);
+        remember();
+      },
+      onAlgorithm: (algorithm) => {
+        controller.setAlgorithm(algorithm);
+        remember();
+      },
       onClose: () => instance.close(),
     });
     panel.render(controller.view());
   };
   if (document.body) showPanel();
   else document.addEventListener('DOMContentLoaded', showPanel, { once: true });
-
-  if (mode === 'bookmarklet') controller.start();
 }

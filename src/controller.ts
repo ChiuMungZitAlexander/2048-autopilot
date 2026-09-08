@@ -2,6 +2,7 @@
  * The autoplay loop: read the latest board, ask the engine, press the key,
  * wait for the page to report the new board, repeat.
  */
+import { DEFAULT_ALGORITHM, type Algorithm } from './ai/algorithms';
 import { fromGrid, type Dir } from './ai/board';
 import { classifyState, type GameSnapshot } from './adapter/play2048';
 import type { Engine } from './engine';
@@ -19,13 +20,24 @@ export type Status =
   | 'game-over'
   | 'tile-too-big';
 
+/** How a game ended, kept for the panel until the next start. */
+export interface GameSummary {
+  algorithm: Algorithm;
+  maxTile: number;
+  score: number;
+  moves: number;
+}
+
 export interface ControllerView {
   running: boolean;
   status: Status;
   speed: Speed;
+  algorithm: Algorithm;
   maxTile: number;
+  score: number;
   /** The game's own move count (resets when a new game starts). */
   moves: number;
+  lastGame: GameSummary | null;
 }
 
 export interface ControllerDeps {
@@ -43,7 +55,11 @@ export interface Controller {
   start(): void;
   pause(): void;
   toggle(): void;
+  /** Play one move, then stop. Does nothing while running. */
+  step(): void;
   setSpeed(s: Speed): void;
+  /** Used from the next move on, also while running. */
+  setAlgorithm(a: Algorithm): void;
   view(): ControllerView;
 }
 
@@ -64,7 +80,16 @@ export function createController(deps: ControllerDeps): Controller {
   const timeoutMs = deps.timeoutMs ?? 1500;
   const probeWaitMs = Math.min(timeoutMs, 500);
 
-  const view: ControllerView = { running: false, status: 'idle', speed: 'normal', maxTile: 0, moves: 0 };
+  const view: ControllerView = {
+    running: false,
+    status: 'idle',
+    speed: 'normal',
+    algorithm: DEFAULT_ALGORITHM,
+    maxTile: 0,
+    score: 0,
+    moves: 0,
+    lastGame: null,
+  };
   let latest: GameSnapshot | null = null;
   let seq = 0; // number of snapshots received
   let runToken = 0;
@@ -99,7 +124,17 @@ export function createController(deps: ControllerDeps): Controller {
     emit({ running: false, status });
   }
 
-  async function run(token: number): Promise<void> {
+  function gameOver(): void {
+    runToken++;
+    emit({
+      running: false,
+      status: 'game-over',
+      lastGame: { algorithm: view.algorithm, maxTile: view.maxTile, score: view.score, moves: view.moves },
+    });
+  }
+
+  /** Play until stopped; with `single`, stop after one confirmed move. */
+  async function run(token: number, single: boolean): Promise<void> {
     const live = () => token === runToken;
     let continueAttempts = 0;
     let unknownWaits = 0;
@@ -109,13 +144,17 @@ export function createController(deps: ControllerDeps): Controller {
       if (!latest) {
         deps.requestSnapshot();
         let got = await waitForSnapshot(seq, probeWaitMs);
+        let probed = false;
         for (const dir of PROBE_ORDER) {
           if (got || !live()) break;
           deps.pressKey(dir);
+          probed = true;
           got = await waitForSnapshot(seq, probeWaitMs);
         }
         if (!live()) return;
         if (!got) return stop('no-board');
+        // A board that came from a probe came from a move: that was Step's one move.
+        if (single && probed) return stop('paused');
         continue;
       }
 
@@ -127,7 +166,7 @@ export function createController(deps: ControllerDeps): Controller {
       if (kind !== 'won') continueAttempts = 0;
       if (kind !== 'unknown') unknownWaits = 0;
 
-      if (kind === 'over') return stop('game-over');
+      if (kind === 'over') return gameOver();
       if (kind === 'busy' || kind === 'unknown') {
         emit({ status: 'waiting' });
         const got = await waitForSnapshot(snapSeq, timeoutMs);
@@ -161,14 +200,14 @@ export function createController(deps: ControllerDeps): Controller {
       emit({ status: 'running' });
       let dir: Dir | null;
       try {
-        dir = await deps.engine.bestMove(snap.grid);
+        dir = await deps.engine.bestMove(snap.grid, view.algorithm);
       } catch {
         if (live()) stop('stuck');
         return;
       }
       if (!live()) return;
       if (seq !== snapSeq) continue; // the board changed while thinking
-      if (!dir) return stop('game-over');
+      if (!dir) return gameOver();
 
       // 3. Press, and wait for the page to report the new board.
       deps.pressKey(dir);
@@ -180,6 +219,7 @@ export function createController(deps: ControllerDeps): Controller {
         if (!live()) return;
         if (!got) return stop('stuck');
       }
+      if (single) return stop('paused');
 
       const delay = SPEED_DELAY_MS[view.speed];
       if (delay > 0) await sleep(delay);
@@ -193,13 +233,19 @@ export function createController(deps: ControllerDeps): Controller {
       const wake = waiters;
       waiters = [];
       wake.forEach((w) => w());
-      emit({ maxTile: gridMax(s.grid), moves: s.moveCount });
+      emit({ maxTile: gridMax(s.grid), score: s.score, moves: s.moveCount });
     },
     start() {
       if (view.running) return;
       const token = ++runToken;
-      emit({ running: true, status: latest ? 'running' : 'waiting' });
-      void run(token);
+      emit({ running: true, status: latest ? 'running' : 'waiting', lastGame: null });
+      void run(token, false);
+    },
+    step() {
+      if (view.running) return;
+      const token = ++runToken;
+      emit({ running: true, status: latest ? 'running' : 'waiting', lastGame: null });
+      void run(token, true);
     },
     pause() {
       if (!view.running) return;
@@ -211,6 +257,9 @@ export function createController(deps: ControllerDeps): Controller {
     },
     setSpeed(speed) {
       emit({ speed });
+    },
+    setAlgorithm(algorithm) {
+      emit({ algorithm });
     },
     view: () => ({ ...view }),
   };

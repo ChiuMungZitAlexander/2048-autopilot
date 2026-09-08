@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { boot, isSupportedPage } from '../src/main';
+import { SETTINGS_KEY } from '../src/settings';
 
-type AutopilotWindow = Window & { __2048_autopilot__?: { view(): { running: boolean } } };
+type Instance = {
+  start(): void;
+  close(): void;
+  view(): { running: boolean; algorithm: string; speed: string };
+};
+type AutopilotWindow = Window & { __2048_autopilot__?: Instance };
+const instance = () => (window as AutopilotWindow).__2048_autopilot__;
+const shadow = () => (document.querySelector('[data-2048-autopilot]') as HTMLElement).shadowRoot!;
 
 describe('isSupportedPage', () => {
   test.each([
@@ -28,10 +36,10 @@ describe('boot', () => {
   });
 
   afterEach(() => {
-    const w = window as AutopilotWindow & { __2048_autopilot__?: { close(): void } };
-    w.__2048_autopilot__?.close();
-    delete w.__2048_autopilot__;
+    instance()?.close();
+    delete (window as AutopilotWindow).__2048_autopilot__;
     document.body.innerHTML = '';
+    localStorage.clear();
     (globalThis as { Worker?: unknown }).Worker = realWorker;
     vi.restoreAllMocks();
   });
@@ -45,19 +53,33 @@ describe('boot', () => {
     expect(document.querySelector('[data-2048-autopilot]')).toBeNull();
   });
 
-  test('bookmarklet starts right away with one panel', () => {
+  test('bookmarklet opens one panel and waits for Start', () => {
     boot('bookmarklet', { hostname: 'play2048.co' });
     expect(document.querySelectorAll('[data-2048-autopilot]')).toHaveLength(1);
-    expect((window as AutopilotWindow).__2048_autopilot__?.view().running).toBe(true);
+    expect(instance()?.view().running).toBe(false);
   });
 
-  test('booting twice toggles instead of adding a second panel or hook', () => {
+  test('clicking the bookmarklet again pauses a running game but never starts one', () => {
     boot('bookmarklet', { hostname: 'play2048.co' });
     const hooked = FakeWorker.prototype.postMessage;
+    instance()!.start();
     boot('bookmarklet', { hostname: 'play2048.co' });
     expect(document.querySelectorAll('[data-2048-autopilot]')).toHaveLength(1);
     expect(FakeWorker.prototype.postMessage).toBe(hooked);
-    expect((window as AutopilotWindow).__2048_autopilot__?.view().running).toBe(false);
+    expect(instance()?.view().running).toBe(false);
+    boot('bookmarklet', { hostname: 'play2048.co' });
+    expect(instance()?.view().running).toBe(false);
+  });
+
+  test('remembers the algorithm and speed between visits', () => {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({ algorithm: 'minimax', speed: 'slow' }));
+    boot('bookmarklet', { hostname: 'play2048.co' });
+    expect(instance()?.view()).toMatchObject({ algorithm: 'minimax', speed: 'slow' });
+    const select = shadow().querySelector('select')!;
+    select.value = 'rule';
+    select.dispatchEvent(new Event('change'));
+    shadow().querySelector<HTMLButtonElement>('[data-speed="fast"]')!.click();
+    expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!)).toEqual({ algorithm: 'rule', speed: 'fast' });
   });
 
   test('userscript shows the panel but waits for the user to press Start', () => {
